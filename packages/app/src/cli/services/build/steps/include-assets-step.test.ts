@@ -551,6 +551,107 @@ describe('executeIncludeAssetsStep', () => {
     })
   })
 
+  describe(`extension_points[].assets value guard`, () => {
+    const buildStep = (): LifecycleStep => ({
+      id: 'copy-assets',
+      name: 'Copy Assets',
+      type: 'include_assets',
+      config: {
+        inclusions: [{type: 'configKey', key: 'extension_points[].assets'}],
+      },
+    })
+
+    const buildContext = (assetsValue: unknown) =>
+      ({
+        ...mockContext,
+        extension: {
+          ...mockExtension,
+          configuration: {extension_points: [{target: 'admin.app.home.render', assets: assetsValue}]},
+        } as unknown as ExtensionInstance,
+      }) as BuildContext
+
+    test('throws when value is an empty string', async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext(''))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' can't be empty.`,
+      )
+      expect(fs.copyDirectoryContents).not.toHaveBeenCalled()
+      expect(fs.glob).not.toHaveBeenCalled()
+    })
+
+    test('throws when value is whitespace-only', async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('   '))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' can't be empty.`,
+      )
+      expect(fs.copyDirectoryContents).not.toHaveBeenCalled()
+    })
+
+    test(`throws when value is '.'`, async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('.'))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' is not a valid path: '.'`,
+      )
+      expect(fs.copyDirectoryContents).not.toHaveBeenCalled()
+    })
+
+    test(`throws when value is './'`, async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('./'))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' is not a valid path: './'`,
+      )
+      expect(fs.copyDirectoryContents).not.toHaveBeenCalled()
+    })
+
+    test(`throws when value is './' with surrounding whitespace`, async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('  ./  '))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' is not a valid path: '  ./  '`,
+      )
+    })
+
+    test(`throws when one of multiple extension_points has '.'`, async () => {
+      const context = {
+        ...mockContext,
+        extension: {
+          ...mockExtension,
+          configuration: {
+            extension_points: [
+              {target: 'admin.app.home.render', assets: './public'},
+              {target: 'admin.app.other.render', assets: '.'},
+            ],
+          },
+        } as unknown as ExtensionInstance,
+      } as BuildContext
+      await expect(executeIncludeAssetsStep(buildStep(), context)).rejects.toThrow(
+        `'assets' for target 'admin.app.other.render' is not a valid path: '.'`,
+      )
+    })
+
+    test(`throws when value is '../foo' (escapes via single parent)`, async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('../foo'))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' is not a valid path: '../foo'`,
+      )
+      expect(fs.copyDirectoryContents).not.toHaveBeenCalled()
+    })
+
+    test(`throws when value is '../../../foo' (escapes via deep parent chain)`, async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('../../../foo'))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' is not a valid path: '../../../foo'`,
+      )
+    })
+
+    test(`throws when value escapes via interior '..' segments ('public/../../bad')`, async () => {
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('public/../../bad'))).rejects.toThrow(
+        `'assets' for target 'admin.app.home.render' is not a valid path: 'public/../../bad'`,
+      )
+    })
+
+    test(`does not throw when interior '..' resolves back inside ('public/../public')`, async () => {
+      vi.mocked(fs.fileExists).mockResolvedValue(true)
+      vi.mocked(fs.isDirectory).mockResolvedValue(true)
+      vi.mocked(fs.copyDirectoryContents).mockResolvedValue()
+      vi.mocked(fs.glob).mockResolvedValue(['file.json'])
+
+      await expect(executeIncludeAssetsStep(buildStep(), buildContext('public/../public'))).resolves.toBeDefined()
+    })
+  })
+
   describe('pattern entries', () => {
     test('copies files matching include patterns', async () => {
       // Given

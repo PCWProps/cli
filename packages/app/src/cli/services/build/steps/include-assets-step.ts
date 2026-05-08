@@ -2,7 +2,7 @@ import {generateManifestFile, resolveOutputDir} from './include-assets/generate-
 import {copyByPattern} from './include-assets/copy-by-pattern.js'
 import {copySourceEntry} from './include-assets/copy-source-entry.js'
 import {copyConfigKeyEntry} from './include-assets/copy-config-key-entry.js'
-import {joinPath, sanitizeRelativePath} from '@shopify/cli-kit/node/path'
+import {isSubpath, joinPath, resolvePath, sanitizeRelativePath} from '@shopify/cli-kit/node/path'
 import {z} from 'zod'
 import type {LifecycleStep, BuildContext} from '../client-steps.js'
 
@@ -138,6 +138,11 @@ export async function executeIncludeAssetsStep(
   let configKeyCount = 0
   for (const entry of config.inclusions) {
     if (entry.type !== 'configKey') continue
+
+    if (entry.key === 'extension_points[].assets') {
+      validateAssetsValue(extension.configuration, extension.directory)
+    }
+
     const warn = (msg: string) => options.stdout.write(msg)
     const rawDest = entry.destination ? sanitizeRelativePath(entry.destination, warn) : undefined
     const sanitizedDest = rawDest === '' ? undefined : rawDest
@@ -206,4 +211,23 @@ export async function executeIncludeAssetsStep(
   }
 
   return {filesCopied: counts.reduce<number>((sum, count) => sum + (count ?? 0), 0)}
+}
+
+function validateAssetsValue(configuration: {[key: string]: unknown}, baseDir: string) {
+  const extensionPoints = configuration.extension_points
+  if (!Array.isArray(extensionPoints)) return
+  for (const ep of extensionPoints) {
+    if (typeof ep !== 'object' || ep === null) continue
+    const {target, assets} = ep as {target?: unknown; assets?: unknown}
+    if (typeof assets !== 'string') continue
+    const targetCtx = typeof target === 'string' ? ` for target '${target}'` : ''
+    const trimmed = assets.trim()
+    if (trimmed === '') {
+      throw new Error(`'assets'${targetCtx} can't be empty.`)
+    }
+    const resolved = resolvePath(baseDir, trimmed)
+    if (resolved === baseDir || !isSubpath(baseDir, resolved)) {
+      throw new Error(`'assets'${targetCtx} is not a valid path: '${assets}'`)
+    }
+  }
 }
