@@ -113,6 +113,7 @@ const uiExtensionSpec = createExtensionSpecification({
                 anchor: 'extension_points[]',
                 groupBy: 'target',
                 key: 'extension_points[].assets',
+                destination: 'assets',
               },
               {
                 type: 'configKey',
