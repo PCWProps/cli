@@ -1,5 +1,13 @@
 # @shopify/theme
 
+## 3.94.1
+
+### Patch Changes
+
+- 1e8963e: Upload `config/settings_schema.json` before any other theme file. Fixes `theme push` failing on the first push when blocks or sections reference a `color_palette` theme setting.
+- Updated dependencies [a7d448b]
+  - @shopify/cli-kit@3.94.1
+
 ## 3.94.0
 
 ### Patch Changes

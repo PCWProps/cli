@@ -1,5 +1,12 @@
 # @shopify/plugin-cloudflare
 
+## 3.94.1
+
+### Patch Changes
+
+- Updated dependencies [a7d448b]
+  - @shopify/cli-kit@3.94.1
+
 ## 3.94.0
 
 ### Patch Changes

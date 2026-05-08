@@ -1,5 +1,11 @@
 # @shopify/cli-kit
 
+## 3.94.1
+
+### Patch Changes
+
+- a7d448b: Handle modern Bun `bun.lock` files when cleaning up app templates so non-Bun projects do not keep stale Bun lockfiles or `.gitignore` entries.
+
 ## 3.94.0
 
 ### Patch Changes
